@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎃 Pumpkin 3D — ScrollTrigger</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@300;400&display=swap');
+
+:root {
+  --fire:   #FF6B00;
+  --gold:   #FFB830;
+  --ember:  #FF3D00;
+  --dark:   #050200;
+  --smoke:  #1A0A00;
+  --cream:  #FFF0C8;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--dark);
+  color: var(--cream);
+  font-family: 'Cinzel', serif;
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* ─── Cursor ─── */
+#cur {
+  width: 14px; height: 14px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  position: fixed; top:0; left:0;
+  pointer-events: none; z-index: 9999;
+  mix-blend-mode: exclusion;
+  transform: translate(-50%,-50%);
+}
+#cur-trail {
+  width: 40px; height: 40px;
+  border: 1px solid rgba(255,184,48,.25);
+  border-radius: 50%;
+  position: fixed; top:0; left:0;
+  pointer-events: none; z-index: 9998;
+  transform: translate(-50%,-50%);
+}
+
+/* ─── Three.js Canvas ─── */
+#bg-canvas {
+  position: fixed; inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ─── HERO ─── */
+#hero {
+  height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  position: relative; z-index: 2;
+  overflow: hidden;
+}
+
+.hero-vid {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1;
+}
+
+.hero-vid video {
+  width: min(700px, 90vw);
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 60px #FF6B0088) brightness(1.1);
+  border-radius: 12px;
+  mix-blend-mode: screen;
+}
+
+.hero-text-wrap {
+  position: relative; z-index: 3;
+  display: flex; flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.hero-sub-top {
+  font-size: clamp(.6rem, 1.5vw, .85rem);
+  letter-spacing: .6em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 2rem;
+}
+
+.hero-title {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(3.5rem, 12vw, 9.5rem);
+  font-weight: 900;
+  line-height: .9;
+  text-align: center;
+  background: linear-gradient(160deg, #FFE066 0%, #FF8C00 45%, #FF3D00 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 40px #FF6B0066);
+}
+
+.hero-title .line2 {
+  background: linear-gradient(160deg, #FF8C00 0%, #FF3D00 60%, #CC0000 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.hero-date {
+  font-size: clamp(.75rem, 1.8vw, 1rem);
+  letter-spacing: .35em;
+  color: rgba(255,240,200,.5);
+  margin-top: 2rem;
+}
+
+.scroll-hint {
+  position: absolute; bottom: 2.5rem; left: 50%;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  gap: .5rem; z-index: 10;
+  font-size: .65rem; letter-spacing: .5em;
+  text-transform: uppercase; color: var(--gold);
+}
+.scroll-hint::after {
+  content: '';
+  width: 1px; height: 60px;
+  background: linear-gradient(to bottom, var(--gold), transparent);
+  animation: drip 2s ease-in-out infinite;
+}
+@keyframes drip {
+  0%,100% { transform: scaleY(1); opacity: .4; }
+  50%      { transform: scaleY(1.3); opacity: 1; }
+}
+
+/* ─── 3D CARD SECTION ─── */
+#cards-section {
+  min-height: 100vh;
+  position: relative; z-index: 2;
+  padding: 12vh 5vw;
+  background: linear-gradient(to bottom, transparent, #0D0300 15%, #0D0300 85%, transparent);
+}
+
+.section-eyebrow {
+  font-size: .7rem; letter-spacing: .6em;
+  text-transform: uppercase; color: var(--gold);
+  text-align: center; margin-bottom: 1rem; opacity: 0;
+}
+.section-hed {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1.8rem, 5vw, 4rem);
+  text-align: center; color: var(--cream);
+  margin-bottom: 10vh; opacity: 0;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3vw;
+  max-width: 1200px;
+  margin: 0 auto;
+  perspective: 1200px;
+}
+
+.card-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(25deg) rotateY(-15deg) translateZ(-40px);
+  opacity: 0;
+  transition: transform .6s cubic-bezier(.23,1,.32,1), box-shadow .6s;
+  cursor: pointer;
+}
+
+.card-3d:hover {
+  transform: rotateX(0deg) rotateY(0deg) translateZ(20px) scale(1.04) !important;
+  box-shadow: 0 40px 80px rgba(255,107,0,.35), 0 0 0 1px rgba(255,184,48,.2);
+}
+
+.card-face {
+  border-radius: 8px;
+  overflow: hidden;
+  background: #180800;
+  border: 1px solid rgba(255,184,48,.1);
+  box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,184,48,.12);
+}
+
+.card-3d:nth-child(2) { margin-top: 60px; }
+.card-3d:nth-child(3) { margin-top: -30px; }
+
+.card-face video,
+.card-face img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  display: block;
+  mix-blend-mode: screen;
+  background: #0D0300;
+  filter: brightness(.9) saturate(1.2);
+  transition: filter .4s, transform .6s;
+}
+
+.card-3d:hover .card-face video,
+.card-3d:hover .card-face img {
+  filter: brightness(1.15) saturate(1.4);
+  transform: scale(1.03);
+}
+
+.card-info {
+  padding: 1.2rem 1.4rem 1.4rem;
+  background: linear-gradient(to bottom, #180800, #0D0300);
+}
+
+.card-num {
+  font-size: .6rem; letter-spacing: .5em;
+  color: var(--gold); margin-bottom: .4rem;
+}
+.card-title-sm {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(.9rem, 1.8vw, 1.3rem);
+  color: var(--cream);
+}
+
+/* ─── SPINNING 3D SECTION ─── */
+#spin-section {
+  height: 400vh;
+  position: relative; z-index: 2;
+}
+
+.spin-sticky {
+  position: sticky; top: 0;
+  height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+#spin-canvas {
+  position: absolute; inset: 0;
+  z-index: 1;
+}
+
+.spin-text {
+  position: absolute; z-index: 3;
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(2rem, 6vw, 5rem);
+  color: var(--cream);
+  text-align: center;
+  line-height: 1.2;
+  text-shadow: 0 0 40px rgba(255,107,0,.8);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+/* Möbius formula overlay */
+.mobius-info {
+  position: absolute; z-index: 4;
+  bottom: 6vh; left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+}
+.mobius-formula {
+  font-size: clamp(.75rem, 1.5vw, 1.1rem);
+  letter-spacing: .12em;
+  color: var(--gold);
+  font-family: 'Cinzel', serif;
+  line-height: 2.4;
+  text-shadow: 0 0 20px rgba(255,184,48,.6);
+}
+.mobius-label {
+  font-size: clamp(.5rem, 1vw, .72rem);
+  letter-spacing: .45em;
+  text-transform: uppercase;
+  color: rgba(255,184,48,.45);
+  margin-top: .6rem;
+}
+
+/* Phase label */
+.phase-label {
+  position: absolute; z-index: 4;
+  top: 8vh; left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(.6rem, 1.2vw, .85rem);
+  letter-spacing: .55em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ─── DEPTH PARALLAX ─── */
+#parallax-section {
+  min-height: 150vh;
+  position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+.parallax-layer {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.layer-video {
+  width: min(600px, 80vw);
+  mix-blend-mode: screen;
+  filter: brightness(.8) saturate(1.1) hue-rotate(-10deg);
+  opacity: .7;
+  transform-origin: center;
+}
+
+.parallax-words {
+  position: relative; z-index: 5;
+  text-align: center;
+}
+
+.pw-line {
+  display: block;
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1rem, 3vw, 2.8rem);
+  letter-spacing: .15em;
+  color: var(--gold);
+  opacity: 0;
+  transform: translateX(-60px);
+  text-shadow: 0 0 30px rgba(255,184,48,.6);
+}
+.pw-line.right { transform: translateX(60px); color: var(--fire); }
+
+/* ─── FINAL CTA ─── */
+#finale {
+  min-height: 80vh;
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 10vh 5vw;
+  background: radial-gradient(ellipse 70% 50% at 50% 50%, #2A0D00 0%, var(--dark) 70%);
+}
+
+.finale-title {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(2.5rem, 8vw, 7rem);
+  text-align: center;
+  background: linear-gradient(135deg, var(--gold) 0%, var(--fire) 50%, var(--ember) 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  opacity: 0; transform: scale(.8);
+  line-height: 1.1;
+  filter: drop-shadow(0 0 30px #FF6B0088);
+}
+
+.finale-sub {
+  font-size: clamp(.9rem, 2vw, 1.3rem);
+  color: rgba(255,240,200,.55);
+  letter-spacing: .2em;
+  margin-top: 2rem;
+  opacity: 0;
+}
+
+/* ─── EMBERS ─── */
+.ember {
+  position: fixed;
+  width: 3px; height: 3px;
+  background: var(--gold);
+  border-radius: 50%;
+  pointer-events: none; z-index: 1;
+  animation: rise linear infinite;
+  box-shadow: 0 0 6px var(--fire);
+}
+@keyframes rise {
+  0%   { transform: translateY(0) translateX(0) scale(1); opacity: .9; }
+  100% { transform: translateY(-100vh) translateX(var(--dx)) scale(0); opacity: 0; }
+}
+
+footer {
+  padding: 4vh 5vw;
+  text-align: center;
+  font-size: .65rem; letter-spacing: .4em;
+  color: rgba(255,240,200,.2);
+  text-transform: uppercase;
+  border-top: 1px solid rgba(255,107,0,.08);
+  position: relative; z-index: 2;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="cur"></div>
+<div id="cur-trail"></div>
+
+<!-- ══════ HERO ══════ -->
+<section id="hero">
+
+  <div class="hero-text-wrap">
+    <p class="hero-sub-top">Halloween · MMXXIV</p>
+    <h1 class="hero-title">
+      <span class="line1">PUMP</span><br>
+      <span class="line2">KIN</span>
+    </h1>
+    <p class="hero-date">Season of Fire &amp; Gold</p>
+  </div>
+  <div class="scroll-hint">Scroll</div>
+</section>
+
+<!-- ══════ 3D CARDS ══════ -->
+<section id="cards-section">
+  <p class="section-eyebrow">Gallery — 01</p>
+  <h2 class="section-hed">The Golden Ones</h2>
+  <div class="cards-grid">
+
+    <div class="card-3d" id="c1">
+      <div class="card-face">
+        <video autoplay muted loop playsinline style="aspect-ratio:3/4;object-fit:cover;width:100%;display:block;mix-blend-mode:screen;background:#0D0300;filter:brightness(.9) saturate(1.2);">
+          <source src="pumpkin.mp4" type="video/mp4">
+        </video>
+        <div class="card-info">
+          <p class="card-num">01 / 03</p>
+          <p class="card-title-sm">Golden Lantern</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-3d" id="c2">
+      <div class="card-face">
+        <video autoplay muted loop playsinline style="aspect-ratio:3/4;object-fit:cover;width:100%;display:block;mix-blend-mode:screen;background:#0D0300;filter:hue-rotate(15deg) brightness(.9) saturate(1.3);">
+          <source src="pumpkin.mp4" type="video/mp4">
+        </video>
+        <div class="card-info">
+          <p class="card-num">02 / 03</p>
+          <p class="card-title-sm">Ember Spirit</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-3d" id="c3">
+      <div class="card-face">
+        <video autoplay muted loop playsinline style="aspect-ratio:3/4;object-fit:cover;width:100%;display:block;mix-blend-mode:screen;background:#0D0300;filter:hue-rotate(-20deg) brightness(.85) saturate(1.4);">
+          <source src="pumpkin.mp4" type="video/mp4">
+        </video>
+        <div class="card-info">
+          <p class="card-num">03 / 03</p>
+          <p class="card-title-sm">Midnight Glow</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ══════ MÖBIUS 3D SCENE ══════ -->
+<section id="spin-section">
+  <div class="spin-sticky">
+    <canvas id="spin-canvas"></canvas>
+    <div class="phase-label" id="phaseLabel">Möbius Strip · Topology</div>
+    <div class="spin-text" id="spinText">
+      One Surface<br>No Boundary
+    </div>
+    <div class="mobius-info" id="mobiusInfo">
+      <div class="mobius-formula">
+        cx(t) = a · cos t / (1 + sin²t) &nbsp;&nbsp;[∞ centreline]<br>
+        cy(t) = a · sin t · cos t / (1 + sin²t)<br>
+        cz(t) = 0.6 · sin t &nbsp;&nbsp;[3D Separation]<br>
+        twist φ = π · t / 2π
+      </div>
+      <div class="mobius-label">Lemniscate of Bernoulli × Möbius Band &nbsp;·&nbsp; Non-orientable &nbsp;·&nbsp; χ = 0</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════ PARALLAX ══════ -->
+<section id="parallax-section">
+  <div class="parallax-layer" id="layer1">
+    <!-- <video class="layer-video" autoplay muted loop playsinline id="parVid">
+      <source src="pumpkin.mp4" type="video/mp4">
+    </video> -->
+  </div>
+  <div class="parallax-words">
+    <span class="pw-line">CARVED</span>
+    <span class="pw-line right" style="animation-delay:.15s">IN</span>
+    <span class="pw-line" style="animation-delay:.3s">FIRE</span>
+  </div>
+</section>
+
+<!-- ══════ FINALE ══════ -->
+<section id="finale">
+  <h2 class="finale-title">Happy<br>Halloween</h2>
+  <p class="finale-sub">October 31 · The Veil Grows Thin</p>
+</section>
+
+<footer>🎃 Pumpkin 3D · Möbius Strip · GSAP ScrollTrigger · Three.js · WebGL</footer>
+
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+/* ─── Cursor ─── */
+const cur = document.getElementById('cur');
+const curT = document.getElementById('cur-trail');
+let mx=0, my=0;
+window.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+gsap.ticker.add(() => {
+  gsap.set(cur,  { x: mx, y: my });
+  gsap.to(curT,  { x: mx, y: my, duration: .18, ease: 'power2.out' });
+});
+
+/* ─── Background Three.js Particle Field ─── */
+(function initBG() {
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, .1, 1000);
+  camera.position.z = 80;
+
+  // Particle geometry
+  const count = 2200;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    pos[i*3]   = (Math.random() - .5) * 300;
+    pos[i*3+1] = (Math.random() - .5) * 300;
+    pos[i*3+2] = (Math.random() - .5) * 200;
+    const t = Math.random();
+    col[i*3]   = 1;
+    col[i*3+1] = .3 + t * .5;
+    col[i*3+2] = t < .3 ? 0 : t * .1;
+    sizes[i] = Math.random() * 2.5 + .5;
+  }
+
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('size',     new THREE.BufferAttribute(sizes, 1));
+
+  const mat = new THREE.PointsMaterial({
+    size: 1.2, vertexColors: true,
+    transparent: true, opacity: .55,
+    sizeAttenuation: true
+  });
+
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  let scrollY = 0;
+  window.addEventListener('scroll', () => { scrollY = window.scrollY; });
+
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    points.rotation.y = t * .04 + scrollY * .0005;
+    points.rotation.x = t * .02;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+
+
+/* ─── Cards Section ─── */
+gsap.to('.section-eyebrow', {
+  opacity: 1, duration: .8,
+  scrollTrigger: { trigger: '#cards-section', start: 'top 75%' }
+});
+gsap.fromTo('.section-hed', { y: 50 }, {
+  opacity: 1, y: 0, duration: 1, ease: 'power3.out',
+  scrollTrigger: { trigger: '#cards-section', start: 'top 72%' }
+});
+
+['#c1','#c2','#c3'].forEach((id, i) => {
+  const el = document.querySelector(id);
+  gsap.to(el, {
+    opacity: 1, duration: .9, ease: 'power3.out',
+    delay: i * .18,
+    scrollTrigger: { trigger: '#cards-section', start: 'top 65%' }
+  });
+  gsap.fromTo(el,
+    { rotateX: 25, rotateY: i === 1 ? 10 : i === 0 ? -15 : 15, z: -40 },
+    { rotateX: 8,  rotateY: i === 1 ? 3 : i === 0 ? -6 : 6, z: 0,
+      ease: 'power3.out', duration: 1.2, delay: i * .18,
+      scrollTrigger: { trigger: '#cards-section', start: 'top 65%' }
+    }
+  );
+  // Mouse tilt
+  el.addEventListener('mousemove', e => {
+    const r = el.getBoundingClientRect();
+    const rx = ((e.clientY - r.top)  / r.height - .5) * -20;
+    const ry = ((e.clientX - r.left) / r.width  - .5) * 24;
+    gsap.to(el, { rotateX: rx, rotateY: ry, z: 20, duration: .4, ease: 'power2.out', overwrite: 'auto' });
+  });
+  el.addEventListener('mouseleave', () => {
+    gsap.to(el, { rotateX: 8, rotateY: i === 1 ? 3 : i === 0 ? -6 : 6, z: 0,
+      duration: .8, ease: 'elastic.out(1,.75)' });
+  });
+});
+
+/* ─── Infinity Möbius — Three.js ─── */
+(function initMobius() {
+  const canvas = document.getElementById('spin-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  // Camera pulled back + slightly elevated to see the ∞ face-on
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, .1, 1000);
+  camera.position.set(0, 0.6, 9);
+  camera.lookAt(0, 0, 0);
+
+  // ── Helper: Text Sprites for Symbols ──
+  function makeTextSprite(text, fontSize = 28) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 256; canvas.height = 128;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `bold ${fontSize}px "Cinzel", serif`;
+    // Outer glow
+    ctx.shadowBlur = 18; ctx.shadowColor = '#FFAA00';
+    ctx.fillStyle = '#FFDD88';
+    ctx.fillText(text, 128, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.7 });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(1.5, 0.75, 1);
+    return sprite;
+  }
+
+  // ═══════════════════════════════════════════════
+  // CORE MATH — ∞-shaped Möbius tube
+  //
+  // Centreline follows the Lemniscate of Bernoulli:
+  //   cx(t) = a · cos(t) / (1 + sin²(t))        [ ∞ shape ]
+  //   cy(t) = a · sin(t)·cos(t) / (1 + sin²(t))
+  //   cz(t) = 0
+  //
+  // Around that centreline we sweep a disc that
+  // rotates ONCE per full loop → Möbius twist.
+  //
+  //   x(t,s) = cx + r·(cos(s)·N + sin(s)·B)
+  //   where N,B are the Frenet normal & binormal,
+  //   and s ∈ [0, 2π] gains a total phase of π
+  //   over one traversal (the half-twist).
+  // ═══════════════════════════════════════════════
+
+  const a     = 2.8;   // lemniscate scale
+  const TUBE  = 0.25;  // tube radius (pre-collision prevention)
+  const USEG  = 320;   // centreline segments
+  const VSEG  = 28;    // cross-section segments
+
+  // ── Lemniscate centreline point + tangent ──
+  function lemni(t) {
+    const s2 = Math.sin(t) * Math.sin(t);
+    const d  = 1 + s2;
+    const x  =  a * Math.cos(t) / d;
+    const y  =  a * Math.sin(t) * Math.cos(t) / d;
+    const z  =  0.6 * Math.sin(t); // add 3D depth to prevent intersection at origin
+    return new THREE.Vector3(x, y, z);
+  }
+
+  // ── Pre-compute Frenet frames along the curve ──
+  // We use finite differences for T, then build N & B
+  const frames = [];
+  const EPS = 1e-4;
+  for (let i = 0; i <= USEG; i++) {
+    const t = (i / USEG) * Math.PI * 2;
+    const P  = lemni(t);
+    const P1 = lemni(t + EPS);
+    const T  = P1.clone().sub(P).normalize();
+    frames.push({ t, P, T });
+  }
+
+  // Propagate a stable normal using parallel transport
+  // to avoid sudden flips at the crossing of the ∞
+  let up = new THREE.Vector3(0, 0, 1);
+  // kick: make sure initial normal isn't parallel to T
+  if (Math.abs(frames[0].T.dot(up)) > 0.95)
+    up.set(0, 1, 0);
+  let prevN = up.clone().sub(
+    frames[0].T.clone().multiplyScalar(frames[0].T.dot(up))
+  ).normalize();
+
+  for (let i = 0; i <= USEG; i++) {
+    const { T } = frames[i];
+    // project prevN onto plane perpendicular to T
+    const N = prevN.clone().sub(T.clone().multiplyScalar(T.dot(prevN))).normalize();
+    const B = T.clone().cross(N).normalize();
+    frames[i].N = N;
+    frames[i].B = B;
+    prevN = N;
+  }
+
+  // ── Build tube geometry with Möbius half-twist ──
+  const geo = new THREE.BufferGeometry();
+  const pos = [], nor = [], uvsArr = [], idx = [];
+
+  for (let i = 0; i <= USEG; i++) {
+    const { t, P, N, B } = frames[i];
+    const uNorm = i / USEG;
+
+    for (let j = 0; j <= VSEG; j++) {
+      // s sweeps [0, 2π] but gains π extra phase → half-twist
+      const s    = (j / VSEG) * Math.PI * 2 + uNorm * Math.PI;
+      const cosS = Math.cos(s), sinS = Math.sin(s);
+
+      // Point on tube surface
+      const px = P.x + TUBE * (cosS * N.x + sinS * B.x);
+      const py = P.y + TUBE * (cosS * N.y + sinS * B.y);
+      const pz = P.z + TUBE * (cosS * N.z + sinS * B.z);
+      pos.push(px, py, pz);
+
+      // Outward normal
+      const nx = cosS * N.x + sinS * B.x;
+      const ny = cosS * N.y + sinS * B.y;
+      const nz = cosS * N.z + sinS * B.z;
+      nor.push(nx, ny, nz);
+      uvsArr.push(uNorm, j / VSEG);
+    }
+  }
+
+  for (let i = 0; i < USEG; i++) {
+    for (let j = 0; j < VSEG; j++) {
+      const a0 = i * (VSEG + 1) + j;
+      const b0 = a0 + 1;
+      const c0 = (i + 1) * (VSEG + 1) + j;
+      const d0 = c0 + 1;
+      idx.push(a0, b0, d0, a0, d0, c0);
+    }
+  }
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal',   new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvsArr, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+
+  // ── Main surface — fire-gold metal ──
+  const mMat = new THREE.MeshStandardMaterial({
+    color:             0xFF7200,
+    emissive:          0xFF2200,
+    emissiveIntensity: 0.4,
+    metalness:         0.90,
+    roughness:         0.12,
+    side:              THREE.DoubleSide,
+  });
+  const mobius = new THREE.Mesh(geo, mMat);
+  scene.add(mobius);
+
+  // ── Inner glow wireframe ──
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0xFFCC44, wireframe: true,
+    transparent: true, opacity: 0.07,
+    side: THREE.DoubleSide
+  });
+  const mobiusWire = new THREE.Mesh(geo, wireMat);
+  scene.add(mobiusWire);
+
+  // ── Centreline glow — the ∞ spine ──
+  const spinePts = [];
+  for (let i = 0; i <= 600; i++) {
+    spinePts.push(lemni((i / 600) * Math.PI * 2));
+  }
+  const spineGeo = new THREE.BufferGeometry().setFromPoints(spinePts);
+  const spineMat = new THREE.LineBasicMaterial({
+    color: 0xFFE066, transparent: true, opacity: 0.5
+  });
+  const spineLine = new THREE.Line(spineGeo, spineMat);
+  scene.add(spineLine);
+
+  // ── Travelling sphere ──
+  // Rides the centreline of the ∞ — needs TWO loops to return (Möbius!)
+  const travGeo = new THREE.SphereGeometry(0.10, 20, 20);
+  const travMat = new THREE.MeshStandardMaterial({
+    color: 0xFFFFDD, emissive: 0xFFCC00, emissiveIntensity: 1.4,
+    metalness: 0.2, roughness: 0.05
+  });
+  const travSphere = new THREE.Mesh(travGeo, travMat);
+  scene.add(travSphere);
+
+  // Soft glow halo around sphere via sprite
+  const haloMat = new THREE.SpriteMaterial({
+    color: 0xFFAA00, transparent: true, opacity: 0.35,
+    blending: THREE.AdditiveBlending
+  });
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.set(0.6, 0.6, 1);
+  travSphere.add(halo);
+
+  // ── Particle cloud hugging the ∞ surface ──
+  const PCOUNT = 1200;
+  const pPos = new Float32Array(PCOUNT * 3);
+  const pCol = new Float32Array(PCOUNT * 3);
+  for (let k = 0; k < PCOUNT; k++) {
+    const ui = k / PCOUNT;
+    const t  = ui * Math.PI * 2;
+    const { P, N, B } = frames[Math.round(ui * USEG) % (USEG + 1)];
+    const angle  = Math.random() * Math.PI * 2;
+    const spread = TUBE * (0.9 + Math.random() * 0.6);
+    pPos[k*3]   = P.x + spread * (Math.cos(angle) * N.x + Math.sin(angle) * B.x);
+    pPos[k*3+1] = P.y + spread * (Math.cos(angle) * N.y + Math.sin(angle) * B.y);
+    pPos[k*3+2] = P.z + spread * (Math.cos(angle) * N.z + Math.sin(angle) * B.z);
+    const c = Math.random();
+    pCol[k*3] = 1; pCol[k*3+1] = 0.35 + c * 0.55; pCol[k*3+2] = c * 0.08;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('color',    new THREE.BufferAttribute(pCol, 3));
+  const pMat = new THREE.PointsMaterial({
+    size: 0.055, vertexColors: true,
+    transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  scene.add(new THREE.Points(pGeo, pMat));
+
+  // ── Lights ──
+  scene.add(new THREE.AmbientLight(0xFF5500, 0.5));
+  const pt1 = new THREE.PointLight(0xFFAA30, 5, 30); pt1.position.set( 5,  3,  4);
+  const pt2 = new THREE.PointLight(0xFF3300, 4, 25); pt2.position.set(-5, -2,  2);
+  const pt3 = new THREE.PointLight(0xFFFFAA, 2, 18); pt3.position.set( 0,  6, -3);
+  scene.add(pt1, pt2, pt3);
+
+  // ── Mathematical Aura ──
+  const symbolGroup = new THREE.Group();
+  const symbList = [
+    'a²+b²=c²', 'dy/dx', '∫f(x)dx', 'eⁱπ+1=0', 'Σn=1', 'log(x)', 'lim→∞', 
+    '3.14159...', 'π', '∇×E', 'sinθ', '√(x²+y²)', '∞', 'χ=0', 'Σ', '∫', 
+    '∂', 'Φ', 'Δ', '0.618', 'e', '√', 'λ', 'ζ', '∇', '8.98', '±', 'd/dt', 'f′(x)', 'ln(x)'
+  ];
+  const symbols = [];
+  for(let m=0; m<40; m++) {
+    const s = makeTextSprite(symbList[m % symbList.length], 20 + Math.random()*12);
+    const rad = 3.2 + Math.random() * 3.5;
+    const ang = Math.random() * Math.PI * 2;
+    const vAng = (Math.random() - 0.5) * Math.PI;
+    s.position.set(
+      Math.cos(ang) * Math.cos(vAng) * rad,
+      Math.sin(vAng) * rad,
+      Math.sin(ang) * Math.cos(vAng) * rad
+    );
+    s.userData = { 
+      basePos: s.position.clone(), 
+      speed: 0.15 + Math.random()*0.45,
+      phase: Math.random() * Math.PI * 2
+    };
+    symbolGroup.add(s);
+    symbols.push(s);
+  }
+  scene.add(symbolGroup);
+
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  // ── ScrollTrigger ──
+  let scrollProgress = 0;
+  ScrollTrigger.create({
+    trigger: '#spin-section',
+    start: 'top top', end: 'bottom bottom',
+    scrub: 1.2,
+    onUpdate: self => { scrollProgress = self.progress; }
+  });
+
+  gsap.to('#phaseLabel', {
+    opacity: 1, duration: .5,
+    scrollTrigger: { trigger: '#spin-section', start: 'top 80%', end: 'top 60%', scrub: 1 }
+  });
+  gsap.to('#phaseLabel', {
+    opacity: 0,
+    scrollTrigger: { trigger: '#spin-section', start: '90% bottom', end: 'bottom bottom', scrub: 1 }
+  });
+  gsap.fromTo('#spinText',
+    { opacity: 0, y: 40 },
+    { opacity: 1, y: 0,
+      scrollTrigger: { trigger: '#spin-section', start: 'top 40%', end: 'top 20%', scrub: 1 } }
+  );
+  gsap.to('#spinText', {
+    opacity: 0, y: -30,
+    scrollTrigger: { trigger: '#spin-section', start: '55% bottom', end: '70% bottom', scrub: 1 }
+  });
+  gsap.fromTo('#mobiusInfo',
+    { opacity: 0, y: 30 },
+    { opacity: 1, y: 0,
+      scrollTrigger: { trigger: '#spin-section', start: '50% bottom', end: '65% bottom', scrub: 1 } }
+  );
+  gsap.to('#mobiusInfo', {
+    opacity: 0,
+    scrollTrigger: { trigger: '#spin-section', start: '88% bottom', end: 'bottom bottom', scrub: 1 }
+  });
+
+  // ── Group everything so rotation feels like floating ∞ ──
+  const group = new THREE.Group();
+  group.add(mobius, mobiusWire, spineLine, travSphere);
+  // particles stay world-space (they're already baked positions)
+  scene.add(group);
+
+  // ── Render loop ──
+  const clock = new THREE.Clock();
+  function render() {
+    requestAnimationFrame(render);
+    const t = clock.getElapsedTime();
+    const p = scrollProgress;
+
+    // Slow dignified tumble — show the ∞ shape clearly
+    // Primarily rotate around Y so the ∞ stays face-on most of the time
+    group.rotation.y = t * 0.18 + p * Math.PI * 3;
+    group.rotation.x = Math.sin(t * 0.12) * 0.25 + p * 0.8;
+    group.rotation.z = Math.sin(t * 0.09) * 0.10;
+
+    // Gentle breathing scale
+    const breathe = 1 + Math.sin(t * 1.2) * 0.04;
+    group.scale.setScalar(breathe);
+
+    // Travelling sphere rides the lemniscate centreline
+    // Two full loops = one complete Möbius journey
+    const travT = ((t * 0.10 + p * 2.0) % 1) * Math.PI * 2;
+    const travP = lemni(travT);
+    travSphere.position.copy(travP);
+    travSphere.scale.setScalar((1 + Math.sin(t * 5) * 0.2) / breathe);
+
+    // Emissive fire pulse
+    // Emissive fire pulse
+    mMat.emissiveIntensity = 0.35 + Math.sin(t * 2.0) * 0.18;
+    spineMat.opacity       = 0.35 + Math.sin(t * 1.4) * 0.20;
+
+    // Orbit lights
+    pt1.position.set( Math.sin(t * 0.55) * 6,  Math.cos(t * 0.40) * 4, 4);
+    pt2.position.set( Math.cos(t * 0.45) * -6, Math.sin(t * 0.65) * -3, 2);
+
+    // Animate mathematical symbols
+    symbols.forEach(s => {
+      const ud = s.userData;
+      s.position.y = ud.basePos.y + Math.sin(t * ud.speed + ud.phase) * 0.4;
+      s.position.x = ud.basePos.x + Math.cos(t * ud.speed * 0.5 + ud.phase) * 0.3;
+      s.material.opacity = 0.3 + Math.sin(t * 1.5 + ud.phase) * 0.4;
+    });
+    symbolGroup.rotation.y = t * 0.05;
+
+    renderer.render(scene, camera);
+  }
+  render();
+})();
+
+/* ─── Parallax Section ─── */
+gsap.to('#parVid', {
+  scale: 1.3,
+  filter: 'brightness(1.1) saturate(1.4)',
+  ease: 'none',
+  scrollTrigger: {
+    trigger: '#parallax-section',
+    start: 'top bottom', end: 'bottom top',
+    scrub: 1.5
+  }
+});
+
+document.querySelectorAll('.pw-line').forEach((el, i) => {
+  gsap.to(el, {
+    opacity: 1, x: 0, duration: .9, ease: 'power3.out',
+    delay: i * .12,
+    scrollTrigger: { trigger: '#parallax-section', start: 'top 60%' }
+  });
+});
+
+/* ─── Finale ─── */
+gsap.to('.finale-title', {
+  opacity: 1, scale: 1, duration: 1.2, ease: 'back.out(1.4)',
+  scrollTrigger: { trigger: '#finale', start: 'top 70%' }
+});
+gsap.to('.finale-sub', {
+  opacity: 1, duration: .8, delay: .4,
+  scrollTrigger: { trigger: '#finale', start: 'top 65%' }
+});
+
+/* ─── Floating Embers ─── */
+function spawnEmber() {
+  const e = document.createElement('div');
+  e.className = 'ember';
+  const x = Math.random() * 100;
+  const dx = (Math.random() - .5) * 80 + 'px';
+  const dur = 3 + Math.random() * 4;
+  e.style.cssText = `
+    left: ${x}vw; bottom: -10px;
+    --dx: ${dx};
+    animation-duration: ${dur}s;
+    animation-delay: ${Math.random() * 2}s;
+    width: ${1 + Math.random() * 3}px;
+    height: ${1 + Math.random() * 3}px;
+    opacity: ${.4 + Math.random() * .6};
+    background: hsl(${30 + Math.random()*30}, 100%, ${60 + Math.random()*30}%);
+  `;
+  document.body.appendChild(e);
+  setTimeout(() => e.remove(), (dur + 2) * 1000);
+}
+setInterval(spawnEmber, 180);
+
+/* ─── ScrollTrigger refresh on load ─── */
+window.addEventListener('load', () => ScrollTrigger.refresh());
+</script>
+</body>
+</html>
